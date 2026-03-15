@@ -1,0 +1,529 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>A* 経路探索ビジュアライザー</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            background-color: #1e293b; /* slate-800 */
+            color: #f8fafc; /* slate-50 */
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            margin: 0;
+            padding: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+            user-select: none;
+        }
+
+        /* グリッドコンテナ */
+        #grid-container {
+            display: grid;
+            gap: 1px;
+            background-color: #475569; /* slate-600 */
+            border: 1px solid #475569;
+            margin-top: 1rem;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.5);
+            /* Grid template will be set by JS */
+        }
+
+        /* セル（ノード）の基本スタイル */
+        .node {
+            width: 25px;
+            height: 25px;
+            background-color: #fff;
+            transition: transform 0.2s ease-out;
+        }
+
+        /* 壁 */
+        .node-wall {
+            background-color: #0f172a; /* slate-900 */
+            border: 1px solid #1e293b;
+            animation: popWall 0.3s ease-out forwards;
+        }
+
+        @keyframes popWall {
+            0% { transform: scale(0.3); border-radius: 100%; }
+            50% { transform: scale(1.1); }
+            100% { transform: scale(1); border-radius: 0; }
+        }
+
+        /* スタート地点 */
+        .node-start {
+            background-color: #22c55e; /* green-500 */
+            background-image: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="white"><path d="M8 5v14l11-7z"/></svg>');
+            background-size: 70%;
+            background-repeat: no-repeat;
+            background-position: center;
+        }
+
+        /* ゴール地点 */
+        .node-end {
+            background-color: #ef4444; /* red-500 */
+            background-image: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="white"><circle cx="12" cy="12" r="8"/></svg>');
+            background-size: 60%;
+            background-repeat: no-repeat;
+            background-position: center;
+        }
+
+        /* 探索済み（アニメーション付き） */
+        .node-visited {
+            animation: visitedAnimation 1.5s ease-out forwards;
+        }
+
+        @keyframes visitedAnimation {
+            0% {
+                transform: scale(0.3);
+                background-color: #a78bfa; /* purple-400 */
+                border-radius: 100%;
+            }
+            50% {
+                background-color: #60a5fa; /* blue-400 */
+            }
+            75% {
+                transform: scale(1.1);
+                background-color: #3b82f6; /* blue-500 */
+            }
+            100% {
+                transform: scale(1);
+                background-color: #2dd4bf; /* teal-400 */
+                border-radius: 0;
+            }
+        }
+
+        /* 最短経路（アニメーション付き） */
+        .node-path {
+            animation: pathAnimation 0.5s ease-out forwards;
+        }
+
+        @keyframes pathAnimation {
+            0% {
+                transform: scale(0.6);
+                background-color: #fbbf24; /* amber-400 */
+            }
+            50% {
+                transform: scale(1.2);
+                background-color: #f59e0b; /* amber-500 */
+            }
+            100% {
+                transform: scale(1);
+                background-color: #fbbf24; /* amber-400 */
+            }
+        }
+
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+    </style>
+</head>
+<body class="p-4">
+
+    <!-- ヘッダーとコントロールパネル -->
+    <header class="w-full max-w-5xl flex flex-col items-center mb-4">
+        <h1 class="text-3xl font-bold mb-4 tracking-wider">A* 経路探索ビジュアライザー</h1>
+        
+        <div class="flex flex-wrap gap-4 justify-center items-center bg-slate-800 p-4 rounded-lg shadow-lg border border-slate-700 w-full">
+            <button id="btn-start" class="px-6 py-2 bg-blue-600 hover:bg-blue-500 text-white font-semibold rounded shadow transition-colors">
+                探索開始
+            </button>
+            <button id="btn-clear-path" class="px-6 py-2 bg-slate-600 hover:bg-slate-500 text-white font-semibold rounded shadow transition-colors">
+                経路をクリア
+            </button>
+            <button id="btn-clear-board" class="px-6 py-2 bg-slate-600 hover:bg-slate-500 text-white font-semibold rounded shadow transition-colors">
+                盤面をリセット
+            </button>
+            <button id="btn-maze" class="px-6 py-2 bg-purple-600 hover:bg-purple-500 text-white font-semibold rounded shadow transition-colors">
+                ランダム迷路
+            </button>
+        </div>
+
+        <!-- 凡例 (Legend) -->
+        <div class="flex flex-wrap gap-6 mt-4 text-sm justify-center">
+            <div class="flex items-center gap-2">
+                <div class="w-5 h-5 bg-green-500 border border-green-600"></div> スタート
+            </div>
+            <div class="flex items-center gap-2">
+                <div class="w-5 h-5 bg-red-500 border border-red-600"></div> ゴール
+            </div>
+            <div class="flex items-center gap-2">
+                <div class="w-5 h-5 bg-white border border-gray-300"></div> 未探索
+            </div>
+            <div class="flex items-center gap-2">
+                <div class="w-5 h-5 bg-slate-900 border border-slate-700"></div> 壁（クリック/ドラッグで描画）
+            </div>
+            <div class="flex items-center gap-2">
+                <div class="w-5 h-5 bg-teal-400 border border-teal-500"></div> 探索済み
+            </div>
+            <div class="flex items-center gap-2">
+                <div class="w-5 h-5 bg-amber-400 border border-amber-500"></div> 最短経路
+            </div>
+        </div>
+    </header>
+
+    <!-- グリッド表示領域 -->
+    <main class="flex-grow flex justify-center items-start overflow-auto w-full">
+        <div id="grid-container" oncontextmenu="return false;"></div>
+    </main>
+
+    <script>
+        // --- 設定と状態管理 ---
+        const ROWS = 21;
+        const COLS = 45;
+        
+        let START_NODE_ROW = 10;
+        let START_NODE_COL = 10;
+        let END_NODE_ROW = 10;
+        let END_NODE_COL = 34;
+
+        let grid = [];
+        let isAnimating = false;
+
+        // マウス操作のステート
+        let isMousePressed = false;
+        let isMovingStart = false;
+        let isMovingEnd = false;
+        let isDrawingWall = false;
+        let isErasingWall = false;
+
+        const gridContainer = document.getElementById('grid-container');
+
+        // --- ノードクラス ---
+        class Node {
+            constructor(row, col) {
+                this.row = row;
+                this.col = col;
+                this.isStart = row === START_NODE_ROW && col === START_NODE_COL;
+                this.isEnd = row === END_NODE_ROW && col === END_NODE_COL;
+                this.isWall = false;
+                this.isVisited = false;
+                this.isPath = false;
+                
+                // A* アルゴリズム用のプロパティ
+                this.g = Infinity; // スタートからの実コスト
+                this.h = 0;        // ゴールまでのヒューリスティック推測コスト
+                this.f = Infinity; // g + h
+                this.parent = null;
+
+                // DOM要素
+                this.element = document.createElement('div');
+                this.element.className = 'node';
+                this.element.id = `node-${row}-${col}`;
+                
+                // イベントリスナーの追加
+                this.element.addEventListener('mousedown', (e) => handleMouseDown(e, this));
+                this.element.addEventListener('mouseenter', () => handleMouseEnter(this));
+                this.element.addEventListener('mouseup', () => handleMouseUp());
+                // スマホタッチ対応
+                this.element.addEventListener('touchstart', (e) => { e.preventDefault(); handleMouseDown(e, this); }, {passive: false});
+                this.element.addEventListener('touchmove', (e) => {
+                    e.preventDefault();
+                    if(!isMousePressed) return;
+                    let touch = e.touches[0];
+                    let elem = document.elementFromPoint(touch.clientX, touch.clientY);
+                    if(elem && elem.classList.contains('node')) {
+                        let parts = elem.id.split('-');
+                        let r = parseInt(parts[1]);
+                        let c = parseInt(parts[2]);
+                        handleMouseEnter(grid[r][c]);
+                    }
+                }, {passive: false});
+                this.element.addEventListener('touchend', () => handleMouseUp());
+
+                this.updateClass();
+            }
+
+            updateClass() {
+                // クラスをリセット
+                this.element.className = 'node';
+                
+                if (this.isStart) {
+                    this.element.classList.add('node-start');
+                } else if (this.isEnd) {
+                    this.element.classList.add('node-end');
+                } else if (this.isWall) {
+                    this.element.classList.add('node-wall');
+                } else if (this.isPath) {
+                    this.element.classList.add('node-path');
+                } else if (this.isVisited) {
+                    this.element.classList.add('node-visited');
+                }
+            }
+
+            resetAlgorithmState() {
+                this.isVisited = false;
+                this.isPath = false;
+                this.g = Infinity;
+                this.h = 0;
+                this.f = Infinity;
+                this.parent = null;
+                this.updateClass();
+            }
+        }
+
+        // --- 初期化 ---
+        function initGrid() {
+            gridContainer.innerHTML = '';
+            gridContainer.style.gridTemplateColumns = `repeat(${COLS}, 25px)`;
+            grid = [];
+
+            for (let row = 0; row < ROWS; row++) {
+                let currentRow = [];
+                for (let col = 0; col < COLS; col++) {
+                    const node = new Node(row, col);
+                    currentRow.push(node);
+                    gridContainer.appendChild(node.element);
+                }
+                grid.push(currentRow);
+            }
+        }
+
+        // --- マウス操作ハンドラ ---
+        function handleMouseDown(e, node) {
+            if (isAnimating) return;
+            isMousePressed = true;
+
+            // 右クリックかチェック
+            const isRightClick = e.button === 2;
+
+            if (node.isStart) {
+                isMovingStart = true;
+            } else if (node.isEnd) {
+                isMovingEnd = true;
+            } else if (node.isWall || isRightClick) {
+                isErasingWall = true;
+                node.isWall = false;
+                node.updateClass();
+            } else {
+                isDrawingWall = true;
+                node.isWall = true;
+                node.updateClass();
+            }
+        }
+
+        function handleMouseEnter(node) {
+            if (!isMousePressed || isAnimating) return;
+
+            if (isMovingStart && !node.isEnd && !node.isWall) {
+                grid[START_NODE_ROW][START_NODE_COL].isStart = false;
+                grid[START_NODE_ROW][START_NODE_COL].updateClass();
+                START_NODE_ROW = node.row;
+                START_NODE_COL = node.col;
+                node.isStart = true;
+                node.updateClass();
+            } else if (isMovingEnd && !node.isStart && !node.isWall) {
+                grid[END_NODE_ROW][END_NODE_COL].isEnd = false;
+                grid[END_NODE_ROW][END_NODE_COL].updateClass();
+                END_NODE_ROW = node.row;
+                END_NODE_COL = node.col;
+                node.isEnd = true;
+                node.updateClass();
+            } else if (isDrawingWall && !node.isStart && !node.isEnd) {
+                node.isWall = true;
+                node.updateClass();
+            } else if (isErasingWall && !node.isStart && !node.isEnd) {
+                node.isWall = false;
+                node.updateClass();
+            }
+        }
+
+        function handleMouseUp() {
+            isMousePressed = false;
+            isMovingStart = false;
+            isMovingEnd = false;
+            isDrawingWall = false;
+            isErasingWall = false;
+        }
+
+        // 画面外でマウスを離したときの対策
+        window.addEventListener('mouseup', handleMouseUp);
+
+        // --- アルゴリズム関連機能 ---
+
+        // ヒューリスティック関数（マンハッタン距離）
+        function heuristic(nodeA, nodeB) {
+            return Math.abs(nodeA.row - nodeB.row) + Math.abs(nodeA.col - nodeB.col);
+        }
+
+        // 隣接ノードの取得
+        function getNeighbors(node) {
+            const neighbors = [];
+            const { row, col } = node;
+            
+            // 上、右、下、左
+            if (row > 0) neighbors.push(grid[row - 1][col]);
+            if (col < COLS - 1) neighbors.push(grid[row][col + 1]);
+            if (row < ROWS - 1) neighbors.push(grid[row + 1][col]);
+            if (col > 0) neighbors.push(grid[row][col - 1]);
+            
+            // 斜め移動を許可する場合はここに追加（今回は上下左右のみ）
+
+            // 壁を除外して返す
+            return neighbors.filter(n => !n.isWall);
+        }
+
+        // A* アルゴリズム
+        function aStar() {
+            const startNode = grid[START_NODE_ROW][START_NODE_COL];
+            const endNode = grid[END_NODE_ROW][END_NODE_COL];
+            
+            const openSet = [startNode];
+            const visitedNodesInOrder = [];
+            
+            startNode.g = 0;
+            startNode.f = heuristic(startNode, endNode);
+
+            while (openSet.length > 0) {
+                // f値が最小のノードを取得
+                openSet.sort((a, b) => a.f - b.f);
+                const currentNode = openSet.shift();
+
+                // 壁の場合はスキップ（アルゴリズム中に壁にされた場合の安全策）
+                if (currentNode.isWall) continue;
+
+                // 探索順に記録（アニメーション用）
+                if (!currentNode.isStart && !currentNode.isEnd) {
+                    visitedNodesInOrder.push(currentNode);
+                }
+                currentNode.isVisited = true;
+
+                // ゴール到達
+                if (currentNode === endNode) {
+                    return { success: true, visitedNodes: visitedNodesInOrder, endNode: endNode };
+                }
+
+                // 隣接ノードの評価
+                const neighbors = getNeighbors(currentNode);
+                for (let neighbor of neighbors) {
+                    if (neighbor.isVisited) continue;
+
+                    // 上下左右の移動コストは1とする
+                    const tentativeG = currentNode.g + 1;
+
+                    if (tentativeG < neighbor.g) {
+                        // より良い経路を見つけた場合、情報を更新
+                        neighbor.parent = currentNode;
+                        neighbor.g = tentativeG;
+                        neighbor.h = heuristic(neighbor, endNode);
+                        neighbor.f = neighbor.g + neighbor.h;
+
+                        if (!openSet.includes(neighbor)) {
+                            openSet.push(neighbor);
+                        }
+                    }
+                }
+            }
+
+            // 経路が見つからなかった場合
+            return { success: false, visitedNodes: visitedNodesInOrder, endNode: null };
+        }
+
+        // 最短経路をバックトラックして配列化
+        function getShortestPath(endNode) {
+            const path = [];
+            let currentNode = endNode.parent;
+            while (currentNode !== null && !currentNode.isStart) {
+                path.unshift(currentNode);
+                currentNode = currentNode.parent;
+            }
+            return path;
+        }
+
+        // --- アニメーション ---
+        async function animateAlgorithm() {
+            if (isAnimating) return;
+            
+            clearPath(); // 以前の探索結果をクリア
+            isAnimating = true;
+            toggleButtons(true);
+
+            const result = aStar();
+            const { visitedNodes, endNode, success } = result;
+            
+            // 1. 探索アニメーション
+            for (let i = 0; i < visitedNodes.length; i++) {
+                await new Promise(resolve => setTimeout(resolve, 10)); // 描画速度
+                visitedNodes[i].isVisited = true;
+                visitedNodes[i].updateClass();
+            }
+
+            // 2. 経路アニメーション（見つかった場合）
+            if (success) {
+                const path = getShortestPath(endNode);
+                for (let i = 0; i < path.length; i++) {
+                    await new Promise(resolve => setTimeout(resolve, 30));
+                    path[i].isPath = true;
+                    path[i].updateClass();
+                }
+            } else {
+                // 見つからなかった場合のエフェクトなどを追加可能（今回は何もしない）
+                console.log("経路が見つかりませんでした");
+            }
+
+            isAnimating = false;
+            toggleButtons(false);
+        }
+
+        // --- ユーティリティ ---
+        function clearPath() {
+            if (isAnimating) return;
+            for (let row = 0; row < ROWS; row++) {
+                for (let col = 0; col < COLS; col++) {
+                    grid[row][col].resetAlgorithmState();
+                }
+            }
+        }
+
+        function clearBoard() {
+            if (isAnimating) return;
+            // スタートとゴールの位置はそのままに、壁と経路を消す
+            for (let row = 0; row < ROWS; row++) {
+                for (let col = 0; col < COLS; col++) {
+                    const node = grid[row][col];
+                    node.isWall = false;
+                    node.resetAlgorithmState();
+                }
+            }
+        }
+
+        function generateRandomMaze() {
+            if (isAnimating) return;
+            clearBoard();
+            for (let row = 0; row < ROWS; row++) {
+                for (let col = 0; col < COLS; col++) {
+                    const node = grid[row][col];
+                    // 30%の確率で壁にする（スタート・ゴール付近は避ける）
+                    if (!node.isStart && !node.isEnd) {
+                        if (Math.random() < 0.3) {
+                            node.isWall = true;
+                            node.updateClass();
+                        }
+                    }
+                }
+            }
+        }
+
+        function toggleButtons(disabled) {
+            document.getElementById('btn-start').disabled = disabled;
+            document.getElementById('btn-clear-path').disabled = disabled;
+            document.getElementById('btn-clear-board').disabled = disabled;
+            document.getElementById('btn-maze').disabled = disabled;
+        }
+
+        // --- イベントリスナーの登録 ---
+        document.getElementById('btn-start').addEventListener('click', animateAlgorithm);
+        document.getElementById('btn-clear-path').addEventListener('click', clearPath);
+        document.getElementById('btn-clear-board').addEventListener('click', clearBoard);
+        document.getElementById('btn-maze').addEventListener('click', generateRandomMaze);
+
+        // --- アプリケーション起動 ---
+        window.onload = () => {
+            initGrid();
+        };
+
+    </script>
+</body>
+</html>
