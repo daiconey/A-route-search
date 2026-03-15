@@ -114,9 +114,47 @@
             }
         }
 
+        /* リアルタイム更新用（アニメーション無効化） */
+        #grid-container.instant-mode .node-visited,
+        #grid-container.instant-mode .node-path {
+            animation: none !important;
+        }
+
         button:disabled {
             opacity: 0.5;
             cursor: not-allowed;
+        }
+
+        /* 解説文のスタイル */
+        .explanation-content h2 {
+            font-size: 1.75rem;
+            font-weight: bold;
+            color: #34d399; /* emerald-400 */
+            margin-top: 2rem;
+            margin-bottom: 1rem;
+            border-bottom: 2px solid #475569;
+            padding-bottom: 0.5rem;
+        }
+        .explanation-content h3 {
+            font-size: 1.25rem;
+            font-weight: bold;
+            color: #60a5fa; /* blue-400 */
+            margin-top: 1.5rem;
+            margin-bottom: 0.75rem;
+        }
+        .explanation-content p {
+            margin-bottom: 1rem;
+            line-height: 1.75;
+        }
+        .explanation-content strong {
+            color: #fbbf24; /* amber-400 */
+        }
+        .explanation-content .cost-box {
+            background-color: #0f172a;
+            padding: 1.5rem;
+            border-radius: 0.5rem;
+            border: 1px solid #334155;
+            margin-bottom: 1rem;
         }
     </style>
 </head>
@@ -139,34 +177,92 @@
             <button id="btn-maze" class="px-6 py-2 bg-purple-600 hover:bg-purple-500 text-white font-semibold rounded shadow transition-colors">
                 ランダム迷路
             </button>
-        </div>
-
-        <!-- 凡例 (Legend) -->
-        <div class="flex flex-wrap gap-6 mt-4 text-sm justify-center">
-            <div class="flex items-center gap-2">
-                <div class="w-5 h-5 bg-green-500 border border-green-600"></div> スタート
-            </div>
-            <div class="flex items-center gap-2">
-                <div class="w-5 h-5 bg-red-500 border border-red-600"></div> ゴール
-            </div>
-            <div class="flex items-center gap-2">
-                <div class="w-5 h-5 bg-white border border-gray-300"></div> 未探索
-            </div>
-            <div class="flex items-center gap-2">
-                <div class="w-5 h-5 bg-slate-900 border border-slate-700"></div> 壁（クリック/ドラッグで描画）
-            </div>
-            <div class="flex items-center gap-2">
-                <div class="w-5 h-5 bg-teal-400 border border-teal-500"></div> 探索済み
-            </div>
-            <div class="flex items-center gap-2">
-                <div class="w-5 h-5 bg-amber-400 border border-amber-500"></div> 最短経路
-            </div>
+            <!-- 解説切り替えボタン -->
+            <button id="btn-toggle-explanation" class="px-6 py-2 bg-emerald-600 hover:bg-emerald-500 text-white font-semibold rounded shadow transition-colors ml-auto md:ml-4">
+                💡 アルゴリズム解説
+            </button>
         </div>
     </header>
 
-    <!-- グリッド表示領域 -->
+    <!-- メイン表示領域 -->
     <main class="flex-grow flex justify-center items-start overflow-auto w-full">
-        <div id="grid-container" oncontextmenu="return false;"></div>
+        
+        <!-- ビジュアライザー領域 -->
+        <div id="visualizer-section" class="flex flex-col items-center w-full">
+            <!-- 凡例 (Legend) -->
+            <div class="flex flex-wrap gap-6 mt-2 mb-4 text-sm justify-center">
+                <div class="flex items-center gap-2">
+                    <div class="w-5 h-5 bg-green-500 border border-green-600"></div> スタート
+                </div>
+                <div class="flex items-center gap-2">
+                    <div class="w-5 h-5 bg-red-500 border border-red-600"></div> ゴール
+                </div>
+                <div class="flex items-center gap-2">
+                    <div class="w-5 h-5 bg-white border border-gray-300"></div> 未探索
+                </div>
+                <div class="flex items-center gap-2">
+                    <div class="w-5 h-5 bg-slate-900 border border-slate-700"></div> 壁（クリック/ドラッグで描画）
+                </div>
+                <div class="flex items-center gap-2">
+                    <div class="w-5 h-5 bg-teal-400 border border-teal-500"></div> 探索済み
+                </div>
+                <div class="flex items-center gap-2">
+                    <div class="w-5 h-5 bg-amber-400 border border-amber-500"></div> 最短経路
+                </div>
+            </div>
+
+            <!-- グリッド表示 -->
+            <div id="grid-container" oncontextmenu="return false;"></div>
+        </div>
+
+        <!-- 解説領域（初期状態は非表示） -->
+        <div id="explanation-section" class="hidden w-full max-w-4xl bg-slate-800 p-8 rounded-xl shadow-xl text-slate-200 text-lg leading-relaxed mb-8 explanation-content">
+            <h2 style="margin-top: 0;">高校生でもわかる！ A*（エースター）アルゴリズム</h2>
+            <p>
+                ゲームでキャラクターが障害物をうまく避けて、迷わずに目的地へたどり着くのを見たことがありませんか？<br>
+                実はその裏側で、この <strong>A*（エースター）アルゴリズム</strong> が大活躍しているんです！
+            </p>
+
+            <h2>どうやって「最短ルート」を見つけているの？</h2>
+            <p>
+                A*のすごさは、<strong>「闇雲に探すのではなく、ゴールの方角へアタリをつけて探す」</strong>ことにあります。<br>
+                そのために、各マス目に <strong>「総合評価点」</strong> をつけて、点数が <strong>一番低い（優秀な）マス</strong> から優先して進んでいきます。
+            </p>
+            <p>この点数は、次の2つの点数の「合計」で決まります。</p>
+
+            <div class="cost-box">
+                <h3>① 歩いた距離 （Gコスト）</h3>
+                <p><strong>「スタート地点から今いるマスまで、何歩かかったか？」</strong></p>
+                <p>これは実際に歩いた確実な距離です。当然、寄り道をして歩数が多くなるほど点数は悪く（高く）なります。</p>
+
+                <h3>② ゴールまでの予想距離 （Hコスト）</h3>
+                <p><strong>「今いるマスからゴールまで、あと何歩くらいか？」</strong></p>
+                <p>これがA*を賢くしている最大の秘密です！障害物が無いものとして、「ここからゴールまでの直線的な距離」を大雑把に予想します。（このアプリでは、縦横のマス目の差を足した「マンハッタン距離」というものを使っています）</p>
+            </div>
+
+            <div class="bg-slate-700 p-4 rounded text-center text-xl font-bold mb-8">
+                総合評価 ＝ 歩いた距離(①) ＋ 予想距離(②)
+            </div>
+
+            <p>
+                A*アルゴリズムは、常にこの <strong>総合評価が一番小さいマス</strong> を次の探索候補として選びます。<br>
+                つまり、<strong>「ここまで短距離で来れて、しかもゴールに近そうなマス」</strong> をえこひいきして探していくのです。
+            </p>
+
+            <h2>他の探し方との違い（なぜA*は賢いのか？）</h2>
+            <p>
+                経路探索の基本に「ダイクストラ法」というものがあります。これは <strong>「歩いた距離(①)」</strong> だけで判断するアルゴリズムです。<br>
+                ゴールがどこにあるか予想しないため、スタートから水面に石を投げたように、四方八方すべての方向を均等に探してしまいます。
+            </p>
+            <p>
+                一方、A*は <strong>「予想距離(②)」という方位磁石</strong> を持っているため、ビジュアライザーで観察すると、水色（探索済み）のマスが <strong>ゴールのある方向に向かってグイーッと伸びていく</strong> のがわかるはずです。これが無駄な探索を減らし、超高速に答えを出す理由です！
+            </p>
+
+            <div class="mt-8 text-center">
+                <p>ぜひ、ビジュアライザーに戻って、水色のマスがどのようにゴールへ向かって進んでいくか観察してみてください。</p>
+            </div>
+        </div>
+
     </main>
 
     <script>
@@ -174,13 +270,15 @@
         const ROWS = 21;
         const COLS = 45;
         
-        let START_NODE_ROW = 10;
-        let START_NODE_COL = 10;
-        let END_NODE_ROW = 10;
-        let END_NODE_COL = 34;
+        // スタートを左上、ゴールを右下に配置（少し内側に設定）
+        let START_NODE_ROW = 2;
+        let START_NODE_COL = 2;
+        let END_NODE_ROW = 18; // ROWS - 3
+        let END_NODE_COL = 42; // COLS - 3
 
         let grid = [];
         let isAnimating = false;
+        let hasVisualized = false; // 探索完了フラグ
 
         // マウス操作のステート
         let isMousePressed = false;
@@ -297,10 +395,12 @@
                 isErasingWall = true;
                 node.isWall = false;
                 node.updateClass();
+                if (hasVisualized) instantVisualize();
             } else {
                 isDrawingWall = true;
                 node.isWall = true;
                 node.updateClass();
+                if (hasVisualized) instantVisualize();
             }
         }
 
@@ -314,6 +414,7 @@
                 START_NODE_COL = node.col;
                 node.isStart = true;
                 node.updateClass();
+                if (hasVisualized) instantVisualize();
             } else if (isMovingEnd && !node.isStart && !node.isWall) {
                 grid[END_NODE_ROW][END_NODE_COL].isEnd = false;
                 grid[END_NODE_ROW][END_NODE_COL].updateClass();
@@ -321,12 +422,15 @@
                 END_NODE_COL = node.col;
                 node.isEnd = true;
                 node.updateClass();
+                if (hasVisualized) instantVisualize();
             } else if (isDrawingWall && !node.isStart && !node.isEnd) {
                 node.isWall = true;
                 node.updateClass();
+                if (hasVisualized) instantVisualize();
             } else if (isErasingWall && !node.isStart && !node.isEnd) {
                 node.isWall = false;
                 node.updateClass();
+                if (hasVisualized) instantVisualize();
             }
         }
 
@@ -438,6 +542,8 @@
             
             clearPath(); // 以前の探索結果をクリア
             isAnimating = true;
+            hasVisualized = false;
+            gridContainer.classList.remove('instant-mode');
             toggleButtons(true);
 
             const result = aStar();
@@ -464,21 +570,60 @@
             }
 
             isAnimating = false;
+            hasVisualized = true;
             toggleButtons(false);
         }
 
         // --- ユーティリティ ---
-        function clearPath() {
-            if (isAnimating) return;
+        function internalClearPath() {
             for (let row = 0; row < ROWS; row++) {
                 for (let col = 0; col < COLS; col++) {
-                    grid[row][col].resetAlgorithmState();
+                    const node = grid[row][col];
+                    if (node.isVisited || node.isPath) {
+                        node.isVisited = false;
+                        node.isPath = false;
+                        node.updateClass();
+                    }
+                    node.g = Infinity;
+                    node.h = 0;
+                    node.f = Infinity;
+                    node.parent = null;
                 }
             }
         }
 
+        function instantVisualize() {
+            internalClearPath();
+            gridContainer.classList.add('instant-mode');
+            
+            const result = aStar();
+            const { visitedNodes, endNode, success } = result;
+            
+            for (let i = 0; i < visitedNodes.length; i++) {
+                visitedNodes[i].isVisited = true;
+                visitedNodes[i].updateClass();
+            }
+
+            if (success) {
+                const path = getShortestPath(endNode);
+                for (let i = 0; i < path.length; i++) {
+                    path[i].isPath = true;
+                    path[i].updateClass();
+                }
+            }
+        }
+
+        function clearPath() {
+            if (isAnimating) return;
+            hasVisualized = false;
+            gridContainer.classList.remove('instant-mode');
+            internalClearPath();
+        }
+
         function clearBoard() {
             if (isAnimating) return;
+            hasVisualized = false;
+            gridContainer.classList.remove('instant-mode');
             // スタートとゴールの位置はそのままに、壁と経路を消す
             for (let row = 0; row < ROWS; row++) {
                 for (let col = 0; col < COLS; col++) {
@@ -523,6 +668,43 @@
         window.onload = () => {
             initGrid();
         };
+
+        // --- 解説タブの切り替え処理 ---
+        const btnToggleExplanation = document.getElementById('btn-toggle-explanation');
+        const visualizerSection = document.getElementById('visualizer-section');
+        const explanationSection = document.getElementById('explanation-section');
+        const controlButtons = [
+            document.getElementById('btn-start'),
+            document.getElementById('btn-clear-path'),
+            document.getElementById('btn-clear-board'),
+            document.getElementById('btn-maze')
+        ];
+
+        btnToggleExplanation.addEventListener('click', () => {
+            const isShowingExplanation = !explanationSection.classList.contains('hidden');
+            
+            if (isShowingExplanation) {
+                // ビジュアライザーに戻る
+                explanationSection.classList.add('hidden');
+                visualizerSection.classList.remove('hidden');
+                btnToggleExplanation.innerHTML = '💡 アルゴリズム解説';
+                btnToggleExplanation.classList.replace('bg-emerald-700', 'bg-emerald-600');
+                
+                // 探索アニメーション中でなければ他のボタンを有効化
+                if (!isAnimating) {
+                    controlButtons.forEach(btn => btn.disabled = false);
+                }
+            } else {
+                // 解説を表示する
+                visualizerSection.classList.add('hidden');
+                explanationSection.classList.remove('hidden');
+                btnToggleExplanation.innerHTML = '◀ ビジュアライザーに戻る';
+                btnToggleExplanation.classList.replace('bg-emerald-600', 'bg-emerald-700');
+                
+                // 他の操作ボタンを無効化
+                controlButtons.forEach(btn => btn.disabled = true);
+            }
+        });
 
     </script>
 </body>
